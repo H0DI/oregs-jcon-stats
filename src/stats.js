@@ -124,6 +124,35 @@
     return sortWorstFirst([...map.values()].map((b) => ({ ...b, accuracy: b.n ? b.correct / b.n : null })));
   }
 
+  /** Events that fall on the same local calendar day as `now`. */
+  function filterToday(events, now = new Date()) {
+    return events.filter((e) => isSameLocalDay(new Date(e.t), now));
+  }
+
+  /** 24 local-hour buckets (0-23) for `now`'s calendar day, oldest first,
+   *  with zero-count hours included so gaps are visible in a trend chart. */
+  function byHour(events, now = new Date()) {
+    const buckets = [];
+    for (let h = 0; h < 24; h++) buckets.push({ hour: h, n: 0, correct: 0, msSum: 0, msCount: 0 });
+    filterToday(events, now).forEach((e) => {
+      const d = new Date(e.t);
+      const b = buckets[d.getHours()];
+      b.n++;
+      if (e.ok) b.correct++;
+      if (typeof e.ms === 'number' && e.ms >= 0 && e.ms <= MS_OUTLIER_CAP) {
+        b.msSum += e.ms;
+        b.msCount++;
+      }
+    });
+    return buckets.map((b) => ({
+      hour: b.hour,
+      n: b.n,
+      correct: b.correct,
+      accuracy: b.n ? b.correct / b.n : null,
+      avgMs: b.msCount ? b.msSum / b.msCount : null,
+    }));
+  }
+
   /** Last `days` local calendar days (including today), oldest first,
    *  with zero-count days included so gaps are visible in a trend chart. */
   function byDay(events, days = 14) {
@@ -172,6 +201,8 @@
     byBucket,
     byWord,
     byDay,
+    byHour,
+    filterToday,
     weakest,
   };
 })();

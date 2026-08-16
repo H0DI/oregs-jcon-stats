@@ -241,5 +241,66 @@ globalThis.JCS = globalThis.JCS || {};
     assertTrue(!!d1 && !!d2, 'expected both days present');
   });
 
+  test('stats.filterToday: keeps only same local-day events as `now`', () => {
+    const now = new Date(2024, 4, 15, 12, 0, 0); // fixed to avoid midnight flakiness
+    const todayMorning = new Date(2024, 4, 15, 8, 0, 0).getTime();
+    const yesterday = new Date(2024, 4, 14, 12, 0, 0).getTime();
+    const tomorrow = new Date(2024, 4, 16, 12, 0, 0).getTime();
+    const events = [mkEvent({ t: todayMorning }), mkEvent({ t: yesterday }), mkEvent({ t: tomorrow })];
+    const today = JCS.stats.filterToday(events, now);
+    assertEqual(today.length, 1, 'expected only the same-day event to remain');
+    assertEqual(today[0].t, todayMorning, 'expected the today event to be the one kept');
+  });
+
+  test('stats.filterToday: empty log returns empty array', () => {
+    assertEqual(JCS.stats.filterToday([], new Date()).length, 0, 'expected empty result for empty log');
+  });
+
+  test('stats.filterToday: partitions the log with its complement', () => {
+    const now = new Date(2024, 4, 15, 12, 0, 0);
+    const events = [
+      mkEvent({ t: new Date(2024, 4, 15, 1, 0, 0).getTime() }),
+      mkEvent({ t: new Date(2024, 4, 14, 1, 0, 0).getTime() }),
+      mkEvent({ t: new Date(2024, 4, 13, 1, 0, 0).getTime() }),
+    ];
+    const today = JCS.stats.filterToday(events, now);
+    const rest = events.filter((e) => !today.includes(e));
+    assertEqual(today.length + rest.length, events.length, 'today + non-today should cover the whole log');
+  });
+
+  test('stats.byHour: always returns 24 hour buckets', () => {
+    const hours = JCS.stats.byHour([], new Date(2024, 4, 15, 12, 0, 0));
+    assertEqual(hours.length, 24, 'expected 24 hour buckets');
+    assertTrue(
+      hours.every((h) => h.accuracy === null && h.n === 0),
+      'expected all-empty buckets for an empty log'
+    );
+  });
+
+  test('stats.byHour: places events in the correct local hour, ignoring other days', () => {
+    const now = new Date(2024, 4, 15, 12, 0, 0);
+    const events = [
+      mkEvent({ t: new Date(2024, 4, 15, 9, 30, 0).getTime(), ok: true }),
+      mkEvent({ t: new Date(2024, 4, 15, 9, 45, 0).getTime(), ok: false }),
+      mkEvent({ t: new Date(2024, 4, 14, 9, 30, 0).getTime(), ok: true }), // yesterday, same hour-of-day
+    ];
+    const hours = JCS.stats.byHour(events, now);
+    const bucket9 = hours[9];
+    assertEqual(bucket9.n, 2, 'expected only today\'s events in the 9am bucket');
+    assertClose(bucket9.accuracy, 0.5, 0.001, 'expected 1/2 accuracy in the 9am bucket');
+    const otherHoursTotal = hours.reduce((n, h, i) => (i === 9 ? n : n + h.n), 0);
+    assertEqual(otherHoursTotal, 0, 'expected no events outside the 9am bucket');
+  });
+
+  test('stats.byHour: avgMs excludes outliers over 120000ms', () => {
+    const now = new Date(2024, 4, 15, 12, 0, 0);
+    const events = [
+      mkEvent({ t: new Date(2024, 4, 15, 10, 0, 0).getTime(), ms: 2000 }),
+      mkEvent({ t: new Date(2024, 4, 15, 10, 5, 0).getTime(), ms: 999999 }),
+    ];
+    const hours = JCS.stats.byHour(events, now);
+    assertClose(hours[10].avgMs, 2000, 0.001, 'expected the outlier ms to be excluded from the average');
+  });
+
   JCS.TestRunner = { run: () => results, test, assertEqual, assertTrue, assertClose };
 })();
