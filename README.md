@@ -22,11 +22,12 @@
 
 | | |
 |---|---|
-| 🎯 **Accuracy chip** | A live accuracy % right next to the site's own Current/Max Streak counters. |
-| 📊 **Overview** | All-time accuracy, totals, streaks, average answer time, answered today, and your top-5 weakest areas. |
+| 🎯 **Accuracy chip** | A live all-time accuracy % right next to the site's own Current/Max Streak counters. |
+| 🔀 **Today / All time toggle** | Every tab below re-renders against just today's answers or your whole history — switch anytime, and it's remembered. |
+| 📊 **Overview** | Accuracy, totals, streaks, average answer time, and your top weakest areas, for whichever scope is selected. |
 | 🈴 **Forms** | Accuracy per conjugation form — Past, て-form, Volitional, Passive, Causative, Potential, Imperative, Causative-Passive, Present — plus Affirmative/Negative and Plain/Polite roll-ups. |
 | 📝 **Words** | The specific words you keep missing, with word class, accuracy, attempt count, and your most recent wrong answer vs. the correct one. |
-| 📈 **History** | Answers-per-day and accuracy over the last 14 days. |
+| 📈 **History** | Under Today: an hour-by-hour breakdown of today's practice. Under All time: answers-per-day and accuracy over the last 14 days. |
 
 > **Read-only, always.** It only *observes* the page via a `MutationObserver` —
 > it never touches the site's own settings, `localStorage`, or question flow.
@@ -37,7 +38,7 @@
 
 **Chrome / Edge**
 
-1. Grab the latest zip from **[Releases](https://github.com/H0DI/oregs-jcon-stats/releases)** and unzip it (or use this `jconj-stats` folder directly).
+1. Grab the latest zip from **[Releases](https://github.com/H0DI/oregs-jcon-stats/releases)** (the `v*` tags) and unzip it (or use this `jconj-stats` folder directly).
 2. Open `chrome://extensions` (or `edge://extensions`).
 3. Enable **Developer mode** (top right).
 4. Click **Load unpacked** and select the folder.

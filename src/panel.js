@@ -45,21 +45,23 @@
       </div>`;
   }
 
-  function renderOverview(all) {
-    const o = JCS.stats.overall(all);
-    const weak = JCS.stats.weakest(all, { minN: 5 }).slice(0, 5);
+  function renderOverview(events, scope) {
+    const o = JCS.stats.overall(events);
+    const minN = scope === 'today' ? 2 : 5;
+    const weak = JCS.stats.weakest(events, { minN }).slice(0, 5);
     const tiles = [
-      ['All-time accuracy', pct(o.accuracy)],
+      ['Accuracy', pct(o.accuracy)],
       ['Answered', o.total],
       ['Best streak', o.maxStreak],
       ['Current streak', o.currentStreak],
       ['Avg. time', secs(o.avgMs)],
-      ['Answered today', o.today],
     ]
       .map(([label, value]) => `<div class="jcs-tile"><div class="jcs-tile-value">${esc(value)}</div><div class="jcs-tile-label">${esc(label)}</div></div>`)
       .join('');
 
-    const weakList = weak.length ? weak.map((b) => barRow(b.key, b)).join('') : `<div class="jcs-empty">Answer at least 5 of a form to see weak areas here.</div>`;
+    const weakList = weak.length
+      ? weak.map((b) => barRow(b.key, b)).join('')
+      : `<div class="jcs-empty">Answer at least ${minN} of a form to see weak areas here.</div>`;
 
     return `
       <div class="jcs-tiles">${tiles}</div>
@@ -68,15 +70,16 @@
     `;
   }
 
-  function renderForms(all) {
-    const forms = JCS.stats.byForm(all);
-    const polarity = JCS.stats.byPolarity(all);
-    const politeness = JCS.stats.byPoliteness(all);
-    const formsHtml = forms.length ? forms.map((b) => barRow(b.key, b)).join('') : `<div class="jcs-empty">No answers yet.</div>`;
-    const polarityHtml = polarity.length ? polarity.map((b) => barRow(b.key, b)).join('') : `<div class="jcs-empty">No answers yet.</div>`;
+  function renderForms(events, scope) {
+    const emptyMsg = scope === 'today' ? 'No answers yet today.' : 'No answers yet.';
+    const forms = JCS.stats.byForm(events);
+    const polarity = JCS.stats.byPolarity(events);
+    const politeness = JCS.stats.byPoliteness(events);
+    const formsHtml = forms.length ? forms.map((b) => barRow(b.key, b)).join('') : `<div class="jcs-empty">${emptyMsg}</div>`;
+    const polarityHtml = polarity.length ? polarity.map((b) => barRow(b.key, b)).join('') : `<div class="jcs-empty">${emptyMsg}</div>`;
     const politenessHtml = politeness.length
       ? politeness.map((b) => barRow(b.key === 'polite' ? 'Polite' : 'Plain', b)).join('')
-      : `<div class="jcs-empty">No plain/polite answers yet.</div>`;
+      : `<div class="jcs-empty">${scope === 'today' ? 'No plain/polite answers yet today.' : 'No plain/polite answers yet.'}</div>`;
     return `
       <div class="jcs-bars">${formsHtml}</div>
       <h4 class="jcs-subhead">Affirmative / Negative</h4>
@@ -86,9 +89,14 @@
     `;
   }
 
-  function renderWords(all) {
-    const words = JCS.stats.byWord(all).filter((w) => w.n >= 2);
-    if (!words.length) return `<div class="jcs-empty">Answer a word at least twice to see it here.</div>`;
+  function renderWords(events, scope) {
+    const minN = scope === 'today' ? 1 : 2;
+    const words = JCS.stats.byWord(events).filter((w) => w.n >= minN);
+    if (!words.length) {
+      return `<div class="jcs-empty">${
+        scope === 'today' ? 'No answers yet today.' : 'Answer a word at least twice to see it here.'
+      }</div>`;
+    }
     const rows = words
       .map((w) => {
         const chip = `<span class="jcs-class-chip" style="background:${CLASS_COLOR[w.cls] || CLASS_COLOR['?']}">${CLASS_LABEL[w.cls] || '?'}</span>`;
@@ -108,8 +116,34 @@
     return `<div class="jcs-words">${rows}</div>`;
   }
 
-  function renderHistory(all) {
-    const days = JCS.stats.byDay(all, 14);
+  function avgMsWeighted(buckets) {
+    const withMs = buckets.filter((b) => b.avgMs != null);
+    if (!withMs.length) return null;
+    return withMs.reduce((s, b) => s + b.avgMs * b.n, 0) / withMs.reduce((s, b) => s + b.n, 0);
+  }
+
+  function renderHistoryToday(events) {
+    const hours = JCS.stats.byHour(events);
+    const maxN = Math.max(1, ...hours.map((h) => h.n));
+    const bars = hours
+      .map((h) => {
+        const height = Math.round((h.n / maxN) * 100);
+        const color = h.accuracy == null ? '#4a4a45' : `hsl(${Math.round(h.accuracy * 120)}, 55%, 45%)`;
+        const hourLabel = String(h.hour).padStart(2, '0');
+        const label = h.hour % 3 === 0 ? hourLabel : '';
+        return `<div class="jcs-day" title="${hourLabel}:00 — ${h.n} answered, ${pct(h.accuracy)} accuracy">
+        <div class="jcs-day-bar" style="height:${height}%;background:${color}"></div>
+        <div class="jcs-day-label">${label}</div>
+      </div>`;
+      })
+      .join('');
+    const total = hours.reduce((n, h) => n + h.n, 0);
+    if (!total) return `<div class="jcs-empty">No answers yet today.</div>`;
+    return `<div class="jcs-history-summary">avg. ${secs(avgMsWeighted(hours))} / answer today</div><div class="jcs-history">${bars}</div>`;
+  }
+
+  function renderHistoryAllTime(events) {
+    const days = JCS.stats.byDay(events, 14);
     const maxN = Math.max(1, ...days.map((d) => d.n));
     const bars = days
       .map((d) => {
@@ -122,12 +156,11 @@
       </div>`;
       })
       .join('');
-    const avgMs = (() => {
-      const withMs = days.filter((d) => d.avgMs != null);
-      if (!withMs.length) return null;
-      return withMs.reduce((s, d) => s + d.avgMs * d.n, 0) / withMs.reduce((s, d) => s + d.n, 0);
-    })();
-    return `<div class="jcs-history-summary">avg. ${secs(avgMs)} / answer over the last 14 days</div><div class="jcs-history">${bars}</div>`;
+    return `<div class="jcs-history-summary">avg. ${secs(avgMsWeighted(days))} / answer over the last 14 days</div><div class="jcs-history">${bars}</div>`;
+  }
+
+  function renderHistory(events, scope) {
+    return scope === 'today' ? renderHistoryToday(events) : renderHistoryAllTime(events);
   }
 
   const TABS = [
@@ -174,6 +207,10 @@
             <button type="button" class="jcs-toggle" id="jcs-toggle" aria-label="Toggle stats panel">▾</button>
           </div>
           <div class="jcs-card-body" id="jcs-card-body">
+            <div class="jcs-scope" id="jcs-scope">
+              <button type="button" class="jcs-scope-btn" data-scope="today">Today</button>
+              <button type="button" class="jcs-scope-btn" data-scope="all">All time</button>
+            </div>
             <div class="jcs-tabs" id="jcs-tabs">
               ${TABS.map(([key, label]) => `<button type="button" class="jcs-tab" data-tab="${key}">${esc(label)}</button>`).join('')}
             </div>
@@ -194,6 +231,13 @@
             setUiState({ ...getUiState(), tab: btn.dataset.tab });
             renderActiveTab();
             updateTabButtons();
+          });
+        });
+        cardEl.querySelectorAll('.jcs-scope-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setUiState({ ...getUiState(), scope: btn.dataset.scope });
+            renderActiveTab();
+            updateScopeButtons();
           });
         });
         const resetBtn = cardEl.querySelector('#jcs-reset');
@@ -230,12 +274,22 @@
       });
     }
 
+    function updateScopeButtons() {
+      if (!cardEl) return;
+      const scope = getUiState().scope || 'today';
+      cardEl.querySelectorAll('.jcs-scope-btn').forEach((btn) => {
+        btn.classList.toggle('jcs-scope-active', btn.dataset.scope === scope);
+      });
+    }
+
     function renderActiveTab() {
       if (!cardEl) return;
       const tabKey = getUiState().tab || 'overview';
       const entry = TABS.find(([key]) => key === tabKey) || TABS[0];
       const content = cardEl.querySelector('#jcs-tab-content');
-      if (content) setHTML(content, entry[2](lastAll));
+      const scope = getUiState().scope || 'today';
+      const events = scope === 'today' ? JCS.stats.filterToday(lastAll) : lastAll;
+      if (content) setHTML(content, entry[2](events, scope));
     }
 
     function setVisible(visible) {
@@ -261,6 +315,7 @@
 
       applyCollapsed();
       updateTabButtons();
+      updateScopeButtons();
       renderActiveTab();
     }
 

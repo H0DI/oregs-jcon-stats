@@ -6,7 +6,7 @@
   if (!JCS) return;
 
   const UI_KEY = 'jcs-ui';
-  const DEFAULT_UI_STATE = { collapsed: true, tab: 'overview' };
+  const DEFAULT_UI_STATE = { collapsed: true, tab: 'overview', scope: 'today' };
 
   let uiState = { ...DEFAULT_UI_STATE };
   let uiBackend = null;
