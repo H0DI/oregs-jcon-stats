@@ -86,6 +86,32 @@
   display: none;
 }
 
+.jcs-scope {
+  display: inline-flex;
+  background: #201f1d;
+  border: 1px solid #3a3936;
+  border-radius: 0.4rem;
+  padding: 0.15rem;
+  margin-bottom: 0.6rem;
+}
+.jcs-scope-btn {
+  background: transparent;
+  border: none;
+  color: #cfcfca;
+  border-radius: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.jcs-scope-btn:hover {
+  color: #fff;
+}
+.jcs-scope-active {
+  background: #00b4f0;
+  color: #10201f;
+  font-weight: 600;
+}
+
 .jcs-tabs {
   display: flex;
   gap: 0.3rem;
